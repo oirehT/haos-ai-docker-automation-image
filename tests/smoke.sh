@@ -1,7 +1,12 @@
 #!/bin/bash
 set -euo pipefail
 
-image=${1:?Usage: bash tests/smoke.sh IMAGE}
+image=${1:?Usage: bash tests/smoke.sh IMAGE [APPARMOR_PROFILE]}
+profile=${2:-}
+security_opts=(--security-opt seccomp=unconfined)
+if [[ -n "$profile" ]]; then
+    security_opts+=(--security-opt "apparmor=$profile")
+fi
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 name="haos-desktop-smoke-$$"
 network="$name"
@@ -51,10 +56,9 @@ start() {
     container="$name-$1"
     local desktop_network=$2
     shift 2
-    # This matches Home Assistant Supervisor's seccomp configuration. The
-    # graphical apps retain their own sandbox and run as a non-root user.
+    # Match Home Assistant Supervisor's security options for the app.
     docker run --detach --name "$container" --network "$desktop_network" "$@" \
-        --security-opt seccomp=unconfined \
+        "${security_opts[@]}" \
         --mount "type=volume,source=$volume,target=/data" "$image" >/dev/null
     wait_until_ready
 }
@@ -66,6 +70,32 @@ docker network create --subnet=172.30.32.0/24 "$network" >/dev/null
 docker volume create "$volume" >/dev/null
 
 start first "$network" --ip 172.30.32.3
+if [[ -n "$profile" ]]; then
+    test "$(desktop cat /proc/self/attr/current)" = "$profile (enforce)"
+    desktop bash -eu <<'SANDBOX_CHECK'
+cd "$HOME"
+probe=$(mktemp "$HOME/.codex-sandbox-probe.XXXXXX")
+trap 'rm -f -- "$probe"' EXIT
+printf 'baseline\n' > "$probe"
+
+/usr/lib/chatgpt/resources/codex sandbox \
+    -c 'shell_environment_policy.inherit="all"' \
+    -c 'default_permissions="node_repl"' \
+    -c 'permissions.node_repl={filesystem={":root"="read"}, network={enabled=false}}' \
+    -- /bin/sh -eu -c '
+        test -r /etc/os-release
+        test "$(cat "$1")" = baseline
+        if (printf changed >> "$1") 2>/dev/null; then
+            echo "Codex allowed a write in the read-only sandbox." >&2
+            exit 1
+        fi
+    ' sh "$probe"
+
+test "$(cat "$probe")" = baseline
+echo "Codex sandbox started and protected the test file from writes."
+SANDBOX_CHECK
+fi
+
 for attempt in {1..30}; do
     windows="$(desktop xwininfo -root -tree 2>/dev/null || true)"
     if grep -qi 'google-chrome' <<< "$windows" && \

@@ -41,10 +41,13 @@ jobs:
           IMAGE: ${{ steps.metadata.outputs.image }}
         run: docker build --platform linux/arm64 --tag "$IMAGE" desktop
 
-      - name: Test first launch and data persistence
+      - name: Test first launch, data persistence and the Codex sandbox
         env:
           IMAGE: ${{ steps.metadata.outputs.image }}
-        run: bash tests/smoke.sh "$IMAGE"
+        run: |
+          sudo apparmor_parser --replace --skip-read-cache desktop/apparmor.txt
+          trap 'sudo apparmor_parser --remove desktop/apparmor.txt' EXIT
+          bash tests/smoke.sh "$IMAGE" ai_automation_desktop
 
       - name: Publish tested image
         if: github.event_name == 'push' && github.ref_type == 'tag'

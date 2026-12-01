@@ -12,6 +12,8 @@ An Ubuntu 24.04 LTS ARM64 desktop for Home Assistant OS. It runs XFCE, Google Ch
 
 Home Assistant administrator access controls the desktop. The app uses Ingress without publishing a VNC port on the host. Anyone with access to the desktop can interact with its signed-in applications.
 
+Home Assistant applies the app's [AppArmor profile](desktop/apparmor.txt) when it creates the container. The profile permits the mount operations Bubblewrap needs to start the Codex sandbox and runs in enforcing mode. Updating the installed app applies the new profile and retains its persistent `/data`.
+
 ## Downloads and persistent state
 
 The public image contains Ubuntu, XFCE, noVNC, and the startup and installation code. On launch it installs the versions recorded in [packages.env](desktop/runtime/packages.env) from Google's Chrome package archive, OpenAI's desktop package archive, and Obsidian's official GitHub releases. Each download is checked against its pinned SHA-256 before use. The Obsidian tarball runs without a FUSE mount.
@@ -32,4 +34,6 @@ bash tests/smoke.sh haos-ai-automation-desktop:dev
 
 Run the smoke test on a native ARM64 Docker host. It checks first-run installation, the three graphical windows, Ingress access and WebSocket proxying, and restoration from the same data volume in a replacement container without internet access. Account sign-in, scheduled browser access and Obsidian Sync require an actual HAOS pilot.
 
-The GitHub workflow builds and runs the same test on native ARM64. To release, tag a tested commit with the exact version in [the app manifest](desktop/config.yaml), for example `0.1.0`. The workflow publishes that tag to GHCR after the test passes. Set the registry package visibility to **Public** on its first publication. For subsequent releases, publish the image from the tagged candidate before advancing the app repository's default branch to advertise the new manifest version. Use a new version for every release.
+The GitHub workflow builds on native ARM64 and runs the smoke test with the app's AppArmor profile loaded. It also checks that the bundled Codex CLI can start its read-only sandbox and that an attempted write is blocked. To run that check locally on an ARM64 host with AppArmor enabled, load `desktop/apparmor.txt` with `sudo apparmor_parser --replace desktop/apparmor.txt` and pass `ai_automation_desktop` as the second argument to `tests/smoke.sh`.
+
+To release, tag a tested commit with the exact version in [the app manifest](desktop/config.yaml), for example `0.1.1`. The workflow publishes that tag to GHCR after the test passes. Set the registry package visibility to **Public** on its first publication. For subsequent releases, publish the image from the tagged candidate before advancing the app repository's default branch to advertise the new manifest version. Use a new version for every release.
