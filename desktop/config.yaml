@@ -1,0 +1,15 @@
+name: AI Automation Desktop
+version: "0.1.0"
+slug: ai_automation_desktop
+description: Ubuntu desktop with Google Chrome, ChatGPT and Obsidian.
+url: https://github.com/oirehT/haos-ai-docker-automation-image
+arch:
+  - aarch64
+image: ghcr.io/oireht/haos-ai-docker-automation-image
+startup: application
+boot: auto
+init: false
+ingress: true
+ingress_port: 8099
+panel_admin: true
+panel_icon: mdi:monitor

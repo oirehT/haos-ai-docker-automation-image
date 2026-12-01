@@ -1,0 +1,87 @@
+#!/bin/bash
+set -euo pipefail
+
+# shellcheck source=packages.env
+source /etc/haos-desktop/packages.env
+cache=/data/installers
+runtime=/run/haos-desktop
+obsidian_stage=
+
+on_exit() {
+    local status=$?
+    if [[ -n "$obsidian_stage" ]]; then
+        rm -rf -- "$obsidian_stage"
+    fi
+    if ((status != 0)); then
+        touch "$runtime/apps.failed"
+        printf 'Vendor app setup failed. See the app log and restart to retry.\n' >&2
+    fi
+}
+trap on_exit EXIT
+
+fetch() {
+    local url=$1 checksum=$2 destination="$cache/${1##*/}"
+    if printf '%s  %s\n' "$checksum" "$destination" | sha256sum --check --status; then
+        printf '%s\n' "$destination"
+        return
+    fi
+
+    printf 'Downloading %s from the vendor\n' "${destination##*/}" >&2
+    if ! curl --disable --fail --silent --show-error --location \
+        --proto '=https' --proto-redir '=https' --connect-timeout 15 --retry 3 \
+        --output "$destination.partial" "$url"; then
+        rm -f -- "$destination.partial"
+        return 1
+    fi
+    if ! printf '%s  %s\n' "$checksum" "$destination.partial" | sha256sum --check --status; then
+        rm -f -- "$destination.partial"
+        printf 'Installer checksum mismatch: %s\n' "${destination##*/}" >&2
+        return 1
+    fi
+    mv -f -- "$destination.partial" "$destination"
+    printf '%s\n' "$destination"
+}
+
+install_deb() {
+    local package=$1 version=$2 url=$3 checksum=$4 installer
+    if [[ "$(dpkg-query -W -f='${db:Status-Status} ${Version}' "$package" 2>/dev/null)" == "installed $version" ]]; then
+        return
+    fi
+    installer="$(fetch "$url" "$checksum")"
+    DEBIAN_FRONTEND=noninteractive dpkg --install "$installer"
+}
+
+if [[ "$(dpkg --print-architecture)" != arm64 ]]; then
+    printf 'The vendor packages in this release require ARM64.\n' >&2
+    exit 1
+fi
+
+install_deb google-chrome-stable "$CHROME_VERSION" \
+    "https://dl.google.com/linux/chrome-stable/deb/pool/main/g/google-chrome-stable/google-chrome-stable_${CHROME_VERSION}_arm64.deb" \
+    "$CHROME_SHA256"
+install -d /usr/local/share/applications
+# Menu and URL launches must use the same password store as the supervised Chrome.
+sed -E 's@^Exec=/usr/bin/google-chrome(-stable)?( |$)@Exec=/usr/local/lib/haos-desktop/desktop-process chrome\2@' \
+    /usr/share/applications/google-chrome.desktop > /usr/local/share/applications/google-chrome.desktop
+
+install_deb chatgpt "$CHATGPT_VERSION" \
+    "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_${CHATGPT_VERSION}_arm64.deb" \
+    "$CHATGPT_SHA256"
+
+obsidian_dir="/opt/obsidian-$OBSIDIAN_VERSION"
+if [[ ! -x "$obsidian_dir/obsidian" ]]; then
+    obsidian_archive="$(fetch \
+        "https://github.com/obsidianmd/obsidian-releases/releases/download/v$OBSIDIAN_VERSION/obsidian-$OBSIDIAN_VERSION-arm64.tar.gz" \
+        "$OBSIDIAN_SHA256")"
+    obsidian_stage="$(mktemp -d /opt/obsidian.XXXXXX)"
+    tar -xzf "$obsidian_archive" --strip-components=1 --no-same-owner -C "$obsidian_stage"
+    chmod 0755 "$obsidian_stage"
+    chmod 4755 "$obsidian_stage/chrome-sandbox"
+    mv -T -- "$obsidian_stage" "$obsidian_dir"
+    obsidian_stage=
+fi
+ln -sfn "$obsidian_dir/obsidian" /usr/local/bin/obsidian
+
+rm -f "$runtime/apps.failed"
+touch "$runtime/apps.ready"
+printf 'Chrome, ChatGPT and Obsidian are installed.\n'

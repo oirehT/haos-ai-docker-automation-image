@@ -1,0 +1,73 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+
+export HOME=/data/home USER=desktop LOGNAME=desktop
+export XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_TYPE=x11
+cd "$HOME"
+
+wait_for() {
+    local attempt
+    for ((attempt = 0; attempt < 30; attempt++)); do
+        if "$@" >/dev/null 2>&1; then
+            return
+        fi
+        sleep 1
+    done
+    printf 'Desktop dependency failed to start: %s\n' "$1" >&2
+    return 1
+}
+
+case "$1" in
+    dbus)
+        exec dbus-daemon --session --address="$DBUS_SESSION_BUS_ADDRESS" --nofork --nopidfile
+        ;;
+    display)
+        exec Xvfb "$DISPLAY" -auth "$XAUTHORITY" -screen 0 1600x900x24 -nolisten tcp
+        ;;
+    session)
+        rm -f "$XDG_RUNTIME_DIR/session.ready"
+        wait_for xdpyinfo
+        wait_for dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ListNames
+        dbus-update-activation-environment DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP
+
+        # There is no PAM login in this virtual session. Use a per-installation
+        # secret to open the desktop user's keyring at each start.
+        keyring_dir="$HOME/.local/share/haos-desktop"
+        mkdir -p "$keyring_dir"
+        if [[ ! -s "$keyring_dir/keyring-password" ]]; then
+            openssl rand -hex 32 | tr -d '\n' > "$keyring_dir/keyring-password.new"
+            mv "$keyring_dir/keyring-password.new" "$keyring_dir/keyring-password"
+        fi
+        gnome-keyring-daemon --unlock --components=secrets < "$keyring_dir/keyring-password" >/dev/null
+        gdbus wait --session --timeout 15 org.freedesktop.secrets
+        touch "$XDG_RUNTIME_DIR/session.ready"
+        exec startxfce4
+        ;;
+    vnc)
+        wait_for xdpyinfo
+        exec x11vnc -display "$DISPLAY" -auth "$XAUTHORITY" -listen 127.0.0.1 -noipv6 -nopw \
+            -rfbport 5900 -forever -shared -noxdamage
+        ;;
+    chrome|chatgpt|obsidian)
+        while [[ ! -f /run/haos-desktop/apps.ready ]]; do
+            if [[ -f /run/haos-desktop/apps.failed ]]; then
+                exit 0
+            fi
+            sleep 2
+        done
+        wait_for test -f "$XDG_RUNTIME_DIR/session.ready"
+        wait_for xdpyinfo
+        app="$1"
+        shift
+        case "$app" in
+            chrome) exec google-chrome-stable --password-store=gnome-libsecret --disable-dev-shm-usage "$@" ;;
+            chatgpt) exec chatgpt --disable-dev-shm-usage "$@" ;;
+            obsidian) exec obsidian --disable-dev-shm-usage "$@" ;;
+        esac
+        ;;
+    *)
+        printf 'Unknown desktop process: %s\n' "$1" >&2
+        exit 2
+        ;;
+esac

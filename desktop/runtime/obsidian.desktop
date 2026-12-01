@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Obsidian
+Exec=/usr/local/lib/haos-desktop/desktop-process obsidian %U
+Terminal=false
+Categories=Office;
+MimeType=x-scheme-handler/obsidian;

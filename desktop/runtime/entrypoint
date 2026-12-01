@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+
+# No desktop process needs access to the Supervisor API.
+unset SUPERVISOR_TOKEN HASSIO_TOKEN
+
+install -d -m 0700 -o desktop -g desktop /data/home /data/home/Downloads /data/home/Vaults
+install -d -m 0755 /data/installers /run/haos-desktop
+install -d -m 0700 -o desktop -g desktop /run/haos-desktop/user
+install -d -m 1777 /tmp/.X11-unix
+
+export DISPLAY=:0
+export XDG_RUNTIME_DIR=/run/haos-desktop/user
+export XAUTHORITY="$XDG_RUNTIME_DIR/Xauthority"
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+
+# X only accepts clients that own the desktop user's local authority file.
+printf 'add %s MIT-MAGIC-COOKIE-1 %s\n' "$DISPLAY" "$(openssl rand -hex 16)" \
+    | runuser -u desktop -- xauth -q -f "$XAUTHORITY"
+
+rm -f /run/haos-desktop/apps.ready /run/haos-desktop/apps.failed "$XDG_RUNTIME_DIR/session.ready"
+exec supervisord -c /etc/haos-desktop/supervisord.conf
