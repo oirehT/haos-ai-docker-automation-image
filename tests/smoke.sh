@@ -65,12 +65,13 @@ start() {
 
 test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = 'linux/arm64'
 docker run --rm --entrypoint bash "$image" -ec \
-    '! command -v google-chrome-stable && ! command -v chatgpt && ! command -v obsidian'
+    '! command -v google-chrome-stable && ! command -v chatgpt && ! command -v gh && ! command -v obsidian'
 docker network create --subnet=172.30.32.0/24 "$network" >/dev/null
 docker volume create "$volume" >/dev/null
 
 start first "$network" --ip 172.30.32.3
 desktop ssh -V
+desktop gh --version
 if [[ -n "$profile" ]]; then
     test "$(desktop cat /proc/self/attr/current)" = "$profile (enforce)"
     desktop bash -eu <<'SANDBOX_CHECK'
@@ -122,7 +123,8 @@ docker rm -f "$container" >/dev/null
 container=
 
 start replacement none
+desktop gh --version
 desktop test -f /data/home/Vaults/first-launch
 test "$(desktop timeout 15 secret-tool lookup purpose smoke-test)" = test-value
-test "$(docker exec "$container" bash -c 'find /data/installers -maxdepth 1 -type f | wc -l')" -eq 3
-echo "All three apps launched. Persistent vault, installer cache and keyring passed an offline container replacement."
+test "$(docker exec "$container" bash -c 'find /data/installers -maxdepth 1 -type f | wc -l')" -eq 4
+echo "All three desktop apps launched. GitHub CLI, the persistent vault, installer cache and keyring passed an offline container replacement."
