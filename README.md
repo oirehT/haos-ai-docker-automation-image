@@ -14,6 +14,8 @@ Home Assistant administrator access controls the desktop. The app uses Ingress w
 
 Home Assistant applies the app's [AppArmor profile](desktop/apparmor.txt) when it creates the container. The profile permits the mount operations Bubblewrap needs to start the Codex sandbox and runs in enforcing mode. Updating the installed app applies the new profile and retains its persistent `/data`.
 
+The image includes Ubuntu's OpenSSH client for outbound connections from desktop automations. SSH configuration and known hosts in `~/.ssh` persist with the desktop user's home. When the Home Assistant Tailscale app provides a route and MagicDNS resolution, `ssh` can use that connection to reach other tailnet devices.
+
 ## Downloads and persistent state
 
 The public image contains Ubuntu, XFCE, noVNC, and the startup and installation code. On launch it installs the versions recorded in [packages.env](desktop/runtime/packages.env) from Google's Chrome package archive, OpenAI's desktop package archive, and Obsidian's official GitHub releases. Each download is checked against its pinned SHA-256 before use. The Obsidian tarball runs without a FUSE mount.
@@ -32,7 +34,7 @@ docker buildx build --platform linux/arm64 --load -t haos-ai-automation-desktop:
 bash tests/smoke.sh haos-ai-automation-desktop:dev
 ```
 
-Run the smoke test on a native ARM64 Docker host. It checks first-run installation, the three graphical windows, Ingress access and WebSocket proxying, and restoration from the same data volume in a replacement container without internet access. Account sign-in, scheduled browser access and Obsidian Sync require an actual HAOS pilot.
+Run the smoke test on a native ARM64 Docker host. It checks first-run installation, the three graphical windows, the SSH client, Ingress access and WebSocket proxying, and restoration from the same data volume in a replacement container without internet access. Account sign-in, scheduled browser access and Obsidian Sync require an actual HAOS pilot.
 
 The GitHub workflow builds on native ARM64 and runs the smoke test with the app's AppArmor profile loaded. It also checks that the bundled Codex CLI can start its read-only sandbox and that an attempted write is blocked. To run that check locally on an ARM64 host with AppArmor enabled, load `desktop/apparmor.txt` with `sudo apparmor_parser --replace desktop/apparmor.txt` and pass `ai_automation_desktop` as the second argument to `tests/smoke.sh`.
 

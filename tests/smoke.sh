@@ -70,6 +70,7 @@ docker network create --subnet=172.30.32.0/24 "$network" >/dev/null
 docker volume create "$volume" >/dev/null
 
 start first "$network" --ip 172.30.32.3
+desktop ssh -V
 if [[ -n "$profile" ]]; then
     test "$(desktop cat /proc/self/attr/current)" = "$profile (enforce)"
     desktop bash -eu <<'SANDBOX_CHECK'

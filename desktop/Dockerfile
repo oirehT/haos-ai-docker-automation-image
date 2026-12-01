@@ -13,7 +13,8 @@ RUN apt-get update \
         libpango-1.0-0 libpulse0 libsecret-1-0 libsecret-tools libssl3t64 libtss2-esys-3.0.2-0t64 \
         libtss2-mu-4.0.1-0t64 libtss2-tcti-device0t64 libudev1 libusb-1.0-0 libvulkan1 \
         libx11-xcb1 libxcb-dri3-0 libxcomposite1 libxdamage1 libxfixes3 libxkbcommon0 \
-        libxrandr2 libxss1 libxtst6 mesa-vulkan-drivers nginx novnc openssl supervisor thunar tini websockify wget \
+        libxrandr2 libxss1 libxtst6 mesa-vulkan-drivers nginx novnc openssh-client openssl \
+        supervisor thunar tini websockify wget \
         x11-utils x11vnc xauth xdg-utils xfce4-panel xfce4-session xfce4-settings \
         xfce4-terminal xfdesktop4 xfwm4 xz-utils xvfb \
     && rm -rf /var/lib/apt/lists/* \
