@@ -1,0 +1,46 @@
+#!/bin/bash
+set -euo pipefail
+
+cache=$1
+legacy_manifest=$2
+shift 2
+state="$cache/.retained-sets"
+current=$*
+previous=
+
+# Only prune after every installer for the running release is present. The
+# installer takes the cache lock before downloading and holds it through pruning.
+for name in "$@"; do
+    if [[ ! -f "$cache/$name" || -L "$cache/$name" ]]; then
+        printf 'Skipping installer cache cleanup because %s is missing from the cache.\n' "$name" >&2
+        exit 0
+    fi
+done
+
+if [[ -f "$state" ]]; then
+    mapfile -t sets < "$state"
+    if [[ "${sets[0]:-}" == "$current" ]]; then
+        previous=${sets[1]:-}
+    else
+        previous=${sets[0]:-}
+    fi
+elif (cd "$cache" && sha256sum --check --status --strict "$legacy_manifest" 2>/dev/null); then
+    # 0.1.3 predates retention tracking. Import only its complete, verified set.
+    previous=$(awk '{print $2}' "$legacy_manifest" | paste -sd ' ')
+fi
+
+# Record the successful install before pruning. An interruption can leave extra
+# files, which the next start prunes using the same two retained sets.
+next_state=$(mktemp "$cache/.retained-sets.XXXXXX")
+trap 'rm -f -- "$next_state"' EXIT
+printf '%s\n%s\n' "$current" "$previous" > "$next_state"
+mv -fT -- "$next_state" "$state"
+
+managed='^(google-chrome-stable_[0-9.]+-[0-9]+_arm64\.deb|chatgpt_[0-9.]+_arm64\.deb|gh_[0-9.]+_linux_arm64\.deb|CodexBarCLI-v[0-9.]+-linux-aarch64\.tar\.gz|obsidian-[0-9.]+-arm64\.tar\.gz)(\.partial)?$'
+shopt -s nullglob
+for file in "$cache"/*; do
+    name=${file##*/}
+    if [[ -f "$file" && ! -L "$file" && $name =~ $managed && " $current $previous " != *" $name "* ]]; then
+        rm -- "$file"
+    fi
+done

@@ -18,6 +18,22 @@ wait_for() {
     return 1
 }
 
+daily_cleanup() {
+    local name=$1
+    shift
+    while true; do
+        if ! "$@"; then
+            printf '%s cleanup failed. Retrying in 24 hours.\n' "$name" >&2
+        fi
+        sleep 86400
+    done
+}
+
+clean_trash() {
+    local trash_dir="${XDG_DATA_HOME:-$HOME/.local/share}/Trash"
+    [[ ! -d "$trash_dir" ]] || trash-empty --trash-dir "$trash_dir" 30
+}
+
 case "$1" in
     dbus)
         exec dbus-daemon --session --address="$DBUS_SESSION_BUS_ADDRESS" --nofork --nopidfile
@@ -48,6 +64,12 @@ case "$1" in
         wait_for xdpyinfo
         exec x11vnc -display "$DISPLAY" -auth "$XAUTHORITY" -listen 127.0.0.1 -noipv6 -nopw \
             -rfbport 5900 -forever -shared -noxdamage
+        ;;
+    trash)
+        daily_cleanup 'Desktop Trash' clean_trash
+        ;;
+    tmp)
+        daily_cleanup 'Temporary directory' systemd-tmpfiles --clean /etc/haos-desktop/tmpfiles.conf
         ;;
     chrome|chatgpt|obsidian)
         while [[ ! -f /run/haos-desktop/apps.ready ]]; do

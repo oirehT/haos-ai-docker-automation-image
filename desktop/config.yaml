@@ -1,5 +1,5 @@
 name: AI Automation Desktop
-version: "0.1.3"
+version: "0.1.4"
 slug: ai_automation_desktop
 description: Ubuntu desktop with Google Chrome, ChatGPT and Obsidian.
 url: https://github.com/oirehT/haos-ai-docker-automation-image

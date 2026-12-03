@@ -65,13 +65,18 @@ start() {
 
 test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = 'linux/arm64'
 docker run --rm --entrypoint bash "$image" -ec \
-    '! command -v google-chrome-stable && ! command -v chatgpt && ! command -v gh && ! command -v obsidian'
+    '! command -v google-chrome-stable && ! command -v chatgpt && ! command -v gh && ! command -v codexbar && ! command -v obsidian'
 docker network create --subnet=172.30.32.0/24 "$network" >/dev/null
 docker volume create "$volume" >/dev/null
 
 start first "$network" --ip 172.30.32.3
 desktop ssh -V
 desktop gh --version
+desktop codexbar --version
+desktop uv --version
+desktop uvx --version
+docker exec -i "$container" bash -s -- /usr/local/lib/haos-desktop/retain-installers \
+    /etc/haos-desktop/tmpfiles.conf < "$script_dir/retention.sh"
 if [[ -n "$profile" ]]; then
     test "$(desktop cat /proc/self/attr/current)" = "$profile (enforce)"
     desktop bash -eu <<'SANDBOX_CHECK'
@@ -119,12 +124,34 @@ docker run --rm -i --network "$network" --ip 172.30.32.2 \
 
 desktop touch /data/home/Vaults/first-launch
 printf '%s' test-value | desktop secret-tool store --label="Desktop smoke test" purpose smoke-test
+desktop bash -eu <<'TRASH_FIXTURES'
+cd "$HOME/Downloads"
+mkdir -- old-smoke-download recent-smoke-download live-smoke-download
+touch -- old-smoke-download/file recent-smoke-download/file live-smoke-download/file
+touch -d '45 days ago' -- recent-smoke-download/file recent-smoke-download
+gio trash -- old-smoke-download recent-smoke-download
+trash_dir="$HOME/.local/share/Trash"
+test -f "$trash_dir/files/old-smoke-download/file"
+test -f "$trash_dir/files/recent-smoke-download/file"
+sed -i "s/^DeletionDate=.*/DeletionDate=$(date -d '31 days ago' +%FT%T)/" \
+    "$trash_dir/info/old-smoke-download.trashinfo"
+TRASH_FIXTURES
 docker rm -f "$container" >/dev/null
 container=
 
 start replacement none
 desktop gh --version
+desktop codexbar --version
 desktop test -f /data/home/Vaults/first-launch
 test "$(desktop timeout 15 secret-tool lookup purpose smoke-test)" = test-value
-test "$(docker exec "$container" bash -c 'find /data/installers -maxdepth 1 -type f | wc -l')" -eq 4
-echo "All three desktop apps launched. GitHub CLI, the persistent vault, installer cache and keyring passed an offline container replacement."
+desktop bash -eu <<'TRASH_CHECK'
+trash_dir="$HOME/.local/share/Trash"
+test ! -e "$trash_dir/files/old-smoke-download"
+test ! -e "$trash_dir/info/old-smoke-download.trashinfo"
+test -f "$trash_dir/files/recent-smoke-download/file"
+test -f "$trash_dir/info/recent-smoke-download.trashinfo"
+test -f "$HOME/Downloads/live-smoke-download/file"
+TRASH_CHECK
+docker exec "$container" test -s /data/installers/.retained-sets
+test "$(docker exec "$container" bash -c 'find /data/installers -maxdepth 1 -type f ! -name ".*" | wc -l')" -eq 5
+echo "The desktop apps, CLI tools, persistent vault, installer cache, keyring and file retention passed."
