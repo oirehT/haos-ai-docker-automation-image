@@ -1,34 +1,54 @@
-# HAOS AI Automation Desktop
+# AI Automation Desktop for Home Assistant OS
 
-An Ubuntu 24.04 LTS ARM64 desktop for Home Assistant OS, including Raspberry Pi installations. It runs XFCE, Google Chrome Stable, the ChatGPT desktop app with Codex, and Obsidian Desktop in one virtual session. Home Assistant Ingress provides access to the desktop, and the session keeps running when the viewer closes.
+AI Automation Desktop runs Chrome, ChatGPT with Codex, and Obsidian on your Home Assistant device. You open the desktop in a browser tab. When you close the tab, your apps stay open and scheduled tasks can carry on. Open it again and you’ll find the same session.
 
-## Install on Home Assistant OS
+The desktop uses XFCE on Ubuntu 24.04 LTS. It runs on ARM64 devices, including Raspberry Pis running the 64-bit version of Home Assistant OS.
 
-1. In Home Assistant, go to **Settings → Apps → Install app**. Open the top-right menu and select **Repositories**.
-2. Add `https://github.com/oirehT/haos-ai-docker-automation-image`, then install **AI Automation Desktop** from the app store.
-3. Select **Start**, then **Open Web UI** to open the desktop.
+## Install the app
 
-## Desktop and access
+1. In Home Assistant, go to **Settings → Apps → Install app**. Open the menu in the top right and choose **Repositories**.
+2. Add `https://github.com/oirehT/haos-ai-docker-automation-image`. Then find **AI Automation Desktop** in the app store and install it.
+3. Select **Start**, then **Open Web UI**. If you use scheduled tasks, leave **Start on boot** enabled so the desktop starts again when Home Assistant OS boots.
 
-Home Assistant administrator access controls the desktop. The app uses Ingress without publishing a VNC port on the host. Anyone with access to the desktop can interact with its signed-in applications.
+The first time you start the desktop, it downloads about 830 MB to install Google Chrome Stable, ChatGPT, GitHub CLI, CodexBar and Obsidian. You can follow the installation in the Home Assistant app log. When it finishes, Chrome, ChatGPT and Obsidian open on the desktop.
 
-Home Assistant applies the app's [AppArmor profile](desktop/apparmor.txt) when it creates the container. The profile permits the mount operations Bubblewrap needs to start the Codex sandbox and runs in enforcing mode. Updating the installed app applies the new profile and retains its persistent `/data`.
+If setup fails, check the app log for the error. After you fix the cause, restart the app to try again. The installer will reuse any downloads it has already verified.
 
-The image includes Ubuntu's OpenSSH client for outbound connections from desktop automations. SSH configuration and known hosts in `~/.ssh` persist with the desktop user's home. When the Home Assistant Tailscale app provides a route and MagicDNS resolution, `ssh` can use that connection to reach other tailnet devices.
+## Set up your workspace
 
-GitHub CLI is available on the desktop's default `PATH` and its configuration and credentials persist across app updates. CodexBar reports the signed-in account's Codex usage and weekly Pace when available. The image includes `uv` and `uvx` for Python projects.
+Sign in to Chrome and the websites you want to use, then install any extensions you need. If you want ChatGPT to work with Chrome, sign in to the ChatGPT desktop app and follow its instructions for connecting the browser extension.
 
-## Downloads and persistent state
+In Obsidian, open or create a vault under `~/Vaults`. If you use Obsidian Sync, set it up for that vault. You can also enable Obsidian’s command-line interface if your automations need it.
 
-The public image contains Ubuntu, XFCE, noVNC, `uv`, and the startup and installation code. First launch downloads roughly 830 MB of installers from Google's Chrome package archive, OpenAI's desktop package archive, and the official GitHub CLI, CodexBar and Obsidian releases. The installer uses the versions and SHA-256 checksums recorded in [packages.env](desktop/runtime/packages.env). The Obsidian tarball runs without a FUSE mount.
+### Using the terminal
 
-| Path | Contents |
-|---|---|
-| `/data/home` | Desktop home, browser and extension settings, keyring, ChatGPT and Codex state, downloads, and vaults. |
-| `/data/installers` | Verified vendor installers for the current package versions and the previous successful set, when available. Shared versions use one cached file. |
+- To sign in to GitHub CLI, run `gh auth login --web`. Your credentials carry over when you update the app.
+- To see Codex usage for your account, run `codexbar usage --provider codex --no-color`. The output includes weekly Pace when that figure is available.
+- For Python projects, use `uv` to manage a project or `uvx` to run a tool.
+- To connect to another machine, use `ssh`. The desktop keeps your SSH settings and known hosts in `~/.ssh`. You can connect by tailnet name if the Home Assistant Tailscale app routes traffic to that machine and MagicDNS resolves its name.
 
-The desktop keyring unlocks automatically with a randomly generated, per-installation secret stored with the desktop user's private data. Backups of `/data` are sensitive because they can include keyring material, sign-ins and vaults. Website sessions still follow their own expiry and MFA rules.
+## Who can use the desktop?
 
-At startup and every 24 hours while the container is running, the desktop permanently removes items that have been in its home Trash for more than 30 days. The retention clock starts when an item is moved to Trash. The container also uses `systemd-tmpfiles` to remove files that have been inactive in its `/tmp` for more than 10 days, with exclusions for display, browser session and sandbox runtime files. Vaults, Downloads and profiles in `/data/home` are outside the temporary directory.
+Home Assistant administrators can open the desktop through **Open Web UI**. Everyone who opens it shares the same session and can use any accounts signed in there. Home Assistant handles the connection through Ingress, so you do not need to expose a VNC port on the host.
 
-After a successful vendor installation, the installer removes superseded cached archives while retaining the current and previous sets for offline reinstalls. An upgrade from `0.1.3` preserves its rollback set if all four archives are still cached and pass checksum verification.
+Home Assistant also applies the app’s AppArmor profile each time it creates the container, including during an update. The profile runs in enforcing mode and allows Bubblewrap to make the mounts it needs to start the Codex sandbox. [AppArmor profile](desktop/apparmor.txt)
+
+## What survives an update?
+
+Your home directory (`/data/home`) stays in place when you update the app. It holds your downloads, vaults, Chrome profile and extensions, as well as your ChatGPT and Codex data. Your saved sign-ins carry over, although websites may still ask you to sign in again or complete multifactor authentication.
+
+Keep backups of `/data` private. Along with your vaults and saved sign-ins, they can contain the secret that unlocks your desktop keyring. The app generates this secret for each installation and uses it to unlock the keyring at startup.
+
+The app also saves its installers in `/data/installers`. If Home Assistant replaces the container, the desktop can use these files to reinstall the same app versions offline.
+
+## When are files deleted?
+
+The desktop checks its Trash at startup and every 24 hours while the app is running. It permanently deletes items that have been in the Trash for more than 30 days. The 30 days start when you move the item to the Trash, even if the file itself is much older.
+
+On the same schedule, `systemd-tmpfiles` cleans up files in the container’s `/tmp` directory after more than 10 days of inactivity. It skips files that the display, browser session and sandbox need. Your vaults, downloads and profiles are in your home directory, outside the area this cleanup covers.
+
+## What goes into the image?
+
+Ubuntu, XFCE, the noVNC browser viewer and `uv` come with the image. On first launch, the installer downloads Chrome and ChatGPT from Google and OpenAI’s package archives. It gets GitHub CLI, CodexBar and Obsidian from their official GitHub releases. It verifies each download against the SHA-256 checksum for that version and unpacks Obsidian so it can run without a FUSE mount. [Package versions and checksums](desktop/runtime/packages.env)
+
+After a successful installation, the app keeps the installers it just used and those from the previous successful installation. It removes older versions and stores just one copy of any installer the two sets share. If you upgrade from `0.1.3`, it can keep that version’s installers too, provided all four are still in the cache and their checksums match.

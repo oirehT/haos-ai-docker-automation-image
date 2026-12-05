@@ -1,25 +1,20 @@
 # Repository guidance
 
-## Install and configure on Home Assistant OS
+## Install and configure the desktop
 
-1. In Home Assistant, open **Settings → Apps → Install app → ⋮ → Repositories** and add the URL of this GitHub repository.
-2. Install **AI Automation Desktop**, then select **Start** and **Open Web UI**. Leave **Start on boot** enabled if you use desktop schedules.
-3. Allow time for roughly 830 MB of first-run downloads. The app log reports when Chrome, ChatGPT, GitHub CLI, CodexBar and Obsidian are installed. If setup fails, address the error in the log and restart the app to retry. The installer reuses verified downloads.
-4. Sign in to Chrome and the sites you use, then install any required Chrome extensions. Sign in to ChatGPT Desktop and connect Chrome through its browser extension setup. Open or create an Obsidian vault under `~/Vaults`, and configure Obsidian Sync or enable the desktop CLI if needed.
+Follow the [installation and setup instructions in the README](README.md#install-the-app) to install the Home Assistant app, connect your accounts and set up an Obsidian vault. The README also lists the terminal commands for signing in to GitHub and checking Codex usage.
 
-For authenticated GitHub access, run `gh auth login --web` once from the desktop terminal. To view Codex usage and weekly Pace when available, run `codexbar usage --provider codex --no-color`.
+## Update the image
 
-## Image updates
+For each image update, review the base image, its Ubuntu packages, the apps the desktop downloads on first launch and the tools copied from other images. Update each dependency to the latest safe, stable version that supports ARM64. Use the supported Ubuntu release’s own repositories for distribution packages.
 
-When updating an image, review every image dependency and update it to the latest safe, stable version available for the supported platform. This includes the base image and its distribution packages, the applications installed on first launch, and tools copied from other images. Use the supported Ubuntu release's repositories for distribution packages.
+Confirm the version and ARM64 availability in the official package index, release assets or registry manifest. Read the upstream release notes and security advisories. If the latest release is incompatible, has an unresolved advisory that applies here, or cannot be verified, choose the newest safe version you can verify and explain why.
 
-Verify versions and ARM64 availability using official package indexes, release assets or registry manifests. Check upstream security advisories and release notes for issues that affect the chosen version. If the newest release has an applicable unresolved advisory, is incompatible, or cannot be verified, use the newest suitable safe version and report the reason.
+Update the checksums and image digests when you change the versions they refer to. Before publishing, build with fresh base images and package indexes, then test the image with the app’s AppArmor profile.
 
-Update checksums and image digests alongside their versions. Build with fresh base images and package indexes, then run the native ARM64 smoke test with the app's AppArmor profile before publishing.
+## Build and test locally
 
-## Build and smoke-test locally
-
-Run the full smoke test on a native ARM64 Docker test host with AppArmor enabled and permission to load the app profile. From the repository root, build and test the candidate with the same profile used by GitHub Actions.
+Use a native ARM64 Docker host with AppArmor enabled. You will need permission to load the profile. Run this from the repository root to test with the same profile that GitHub Actions uses.
 
 ```sh
 (
@@ -31,11 +26,14 @@ Run the full smoke test on a native ARM64 Docker test host with AppArmor enabled
 )
 ```
 
-The smoke test covers first-run installation, the three desktop windows, GitHub CLI, CodexBar, `uv`, SSH, Ingress and WebSocket proxying. It also checks offline replacement with the same data volume, Trash retention by deletion date, temporary directory exclusions, installer cache rotation and the Codex sandbox's ability to run read-only commands and block writes.
+The smoke test starts a new desktop and checks that Chrome, ChatGPT and Obsidian open. It checks the command-line tools (GitHub CLI, CodexBar, `uv`, `uvx` and SSH) and the viewer’s WebSocket connection through Ingress. It also checks that the Codex sandbox can read a test file and blocks an attempt to write to it.
+
+The test then replaces the container and starts the new one offline with the same data volume. It checks that the desktop starts from the cached installers, that a file saved in the vault is still there and that the keyring returns a secret saved during the first run. The cleanup checks cover how long items stay in the Trash, which temporary files are exempt and which installers stay in the cache.
 
 ## Publish a release
 
-1. Prepare the release on a branch from `main`. Set an unused `X.Y.Z` version in [`desktop/config.yaml`](desktop/config.yaml), commit the candidate and push the branch. Open a PR into `main` and leave it open during validation and publication.
-2. Run the [`ARM64 desktop image` workflow](.github/workflows/image.yaml) on the candidate branch with `gh workflow run image.yaml --ref <candidate-branch>`. Confirm that the native build and AppArmor smoke test passed, and record the tested commit SHA. This run keeps its image on the runner.
-3. Use the manifest version verbatim as the Git tag on that exact commit, then push only that tag. The tag run rebuilds, runs the same smoke test and pushes the tested image to `ghcr.io/oireht/haos-ai-docker-automation-image:X.Y.Z`. Wait for **Publish tested image** to succeed, set the package visibility to **Public** on first publication, and verify that the ARM64 tag is publicly pullable.
-4. Merge the PR only after the GHCR image is available and the proposed merge matches the tested release files. If those files have changed, validate the revised candidate and use a fresh version if the original image has already been published. The merge advertises the new version to Home Assistant, which can then pull the image automatically when auto-update is enabled.
+1. Create a branch from `main` and set an unused `X.Y.Z` version in the app manifest. Commit the release, push the branch and open a pull request into `main`. Keep it open until the image is publicly available. [App manifest](desktop/config.yaml)
+2. Run `gh workflow run image.yaml --ref <candidate-branch>` with your branch name. Wait for the native ARM64 build and the AppArmor smoke test to pass, then record the commit SHA they tested. The image from this run stays on the runner. [ARM64 desktop image workflow](.github/workflows/image.yaml)
+3. Tag that exact commit with the version from the manifest. Use the plain version number with no `v` prefix. Push only that tag. This triggers a fresh build and smoke test. If both pass, the workflow publishes the image to `ghcr.io/oireht/haos-ai-docker-automation-image:X.Y.Z`.
+4. Wait for **Publish tested image** to succeed. On the first release, set the package visibility to **Public**. For every release, verify that you can pull the ARM64 image by its version tag without signing in.
+5. Before merging, check that the release files in the proposed merge match the files you tested. If they have changed, validate the revised candidate. Use a fresh version if the original image has already been published. Once the files match and the image is available, merge the pull request. Home Assistant will then see the new version and can pull it automatically if auto-update is enabled.
