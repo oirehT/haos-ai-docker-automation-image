@@ -1,11 +1,12 @@
-FROM ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb AS uv
-FROM ubuntu:24.04
+FROM ghcr.io/astral-sh/uv:0.13.13@sha256:985fdfe77044010e96d447babc59c74fe28481e753d83300cd834a0737aec522 AS uv
+FROM ubuntu:24.04@sha256:0441d7a15b4d567b3e581c598cea45bd2f38cb2834c3b706550c8bebf075064f
 
 LABEL org.opencontainers.image.title="HAOS AI Automation Desktop" \
       org.opencontainers.image.source="https://github.com/oirehT/haos-ai-docker-automation-image"
 
-# Install the desktop and vendor application dependencies from Ubuntu.
+# Refresh base packages, then install the desktop and vendor application dependencies.
 RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --with-new-pkgs --no-install-recommends \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         bubblewrap ca-certificates curl dbus dbus-x11 fonts-dejavu-core fonts-liberation \
         git gnome-keyring libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 \
