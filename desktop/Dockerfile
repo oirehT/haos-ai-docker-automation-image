@@ -1,4 +1,4 @@
-FROM ghcr.io/astral-sh/uv:0.13.13@sha256:985fdfe77044010e96d447babc59c74fe28481e753d83300cd834a0737aec522 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.15@sha256:eef059c54a56c7d7bb7889c1850aa052a70479730528956116ea82f6cfff02fc AS uv
 FROM ubuntu:24.04@sha256:0441d7a15b4d567b3e581c598cea45bd2f38cb2834c3b706550c8bebf075064f
 
 LABEL org.opencontainers.image.title="HAOS AI Automation Desktop" \
