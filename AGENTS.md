@@ -32,7 +32,7 @@ The test then replaces the container and starts the new one offline with the sam
 
 ## Publish a release
 
-1. Create a branch from `main` and set an unused `X.Y.Z` version in the app manifest. Commit the release, push the branch and open a pull request into `main`. Keep it open until the image is publicly available. [App manifest](desktop/config.yaml)
+1. Create a branch from `main`, set an unused `X.Y.Z` version in the app manifest and add a matching `## X.Y.Z` section at the top of the app changelog with nothing else on the heading line so Home Assistant extracts the release notes cleanly. Commit the release, push the branch and open a pull request into `main`. Keep it open until the image is publicly available. [App manifest](desktop/config.yaml) [App changelog](desktop/CHANGELOG.md)
 2. Run `gh workflow run image.yaml --ref <candidate-branch>` with your branch name. Wait for the native ARM64 build and the AppArmor smoke test to pass, then record the commit SHA they tested. The image from this run stays on the runner. [ARM64 desktop image workflow](.github/workflows/image.yaml)
 3. Tag that exact commit with the version from the manifest. Use the plain version number with no `v` prefix. Push only that tag. This triggers a fresh build and smoke test. If both pass, the workflow publishes the image to `ghcr.io/oireht/haos-ai-docker-automation-image:X.Y.Z`.
 4. Wait for **Publish tested image** to succeed. On the first release, set the package visibility to **Public**. For every release, verify that you can pull the ARM64 image by its version tag without signing in.

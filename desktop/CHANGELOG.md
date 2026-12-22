@@ -1,0 +1,40 @@
+# Changelog
+
+## 0.1.6
+
+- Updated `uv` to `0.13.15`.
+- Updated Google Chrome Stable to `159.0.8154.107-1`.
+- Updated ChatGPT to `26.1212.32238`.
+- Updated CodexBar to `0.87.0`.
+- Updated GitHub CLI (`gh`) to `2.107.0`.
+
+## 0.1.5
+
+- Pinned the `ubuntu:24.04` base image by digest and upgraded Ubuntu base packages during image builds.
+- Updated `uv` to `0.13.13`.
+- Updated Google Chrome Stable to `159.0.8154.58-1`.
+- Updated ChatGPT to `26.1204.51411`.
+- Updated GitHub CLI (`gh`) to `2.106.1`.
+
+## 0.1.4
+
+- Added automatic cleanup for Trash items older than 30 days and inactive `/tmp` files older than 10 days.
+- Added installer cache retention in `/data/installers` to keep the current and previous successful installer sets (plus the `0.1.3` set when upgrading from `0.1.3`).
+- Added `uv` and `uvx` (`0.13.12`) and CodexBar (`0.85.0`).
+- Updated Google Chrome Stable to `158.0.8127.107-1` and ChatGPT to `26.1123.101703`.
+
+## 0.1.3
+
+- Added GitHub CLI (`gh` `2.106.0`) installation on first launch.
+
+## 0.1.2
+
+- Added the OpenSSH client (`ssh`) to the desktop image.
+
+## 0.1.1
+
+- Added a custom enforcing AppArmor profile (`apparmor.txt`) so the Codex sandbox can run on Home Assistant OS.
+
+## 0.1.0
+
+- Initial release of AI Automation Desktop on Ubuntu 24.04 LTS (ARM64) with XFCE, noVNC over Home Assistant Ingress, persistent `/data/home` storage and desktop keyring, and first-launch installation of Google Chrome Stable (`158.0.8127.88-1`), ChatGPT (`26.1120.50957`) and Obsidian (`1.15.1`).

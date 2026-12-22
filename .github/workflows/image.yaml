@@ -34,6 +34,7 @@ jobs:
             echo "The Git tag must match the Home Assistant app version ($version)." >&2
             exit 1
           fi
+          python3 tests/presentation.py
           echo "image=$image:$version" >> "$GITHUB_OUTPUT"
 
       - name: Build ARM64 image
