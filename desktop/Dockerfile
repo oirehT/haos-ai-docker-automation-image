@@ -1,5 +1,5 @@
-FROM ghcr.io/astral-sh/uv:0.13.15@sha256:eef059c54a56c7d7bb7889c1850aa052a70479730528956116ea82f6cfff02fc AS uv
-FROM ubuntu:24.04@sha256:0441d7a15b4d567b3e581c598cea45bd2f38cb2834c3b706550c8bebf075064f
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:87b9e2ccf4ce89f36c3f9496cfb3e35aebc42d7900b720a87b577fd5449ca048 AS uv
+FROM ubuntu:24.04@sha256:90aa95dc2dc1c90f4757324b71c82f19bcafc69e46b22ac44fa3aeef7541a563
 
 LABEL org.opencontainers.image.title="HAOS AI Automation Desktop" \
       org.opencontainers.image.source="https://github.com/oirehT/haos-ai-docker-automation-image"
