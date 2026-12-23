@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.7
+
+- Refreshed the Ubuntu 24.04 base image and its security updates.
+- Updated `uv` and `uvx` to `0.14.0`.
+- Updated Google Chrome Stable to `159.0.8154.112-1`.
+- Updated ChatGPT to `26.1218.42203`.
+- Updated CodexBar to `0.88.0`.
+- Updated GitHub CLI (`gh`) to `2.108.0`, including two security fixes.
+- Updated Obsidian to `1.16.2`.
+
 ## 0.1.6
 
 - Updated `uv` to `0.13.15`.
