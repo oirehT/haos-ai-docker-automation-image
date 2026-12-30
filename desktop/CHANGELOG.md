@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.8
+
+- Updated ChatGPT to `26.1218.102019`.
+- Updated CodexBar to `0.88.3`. Cost reports now include compressed Codex sessions again.
+- Applied Ubuntu 24.04 security fixes for the GNU C Library, Expat, SQLite and cryptsetup, plus a correction to an earlier curl security fix.
+- Ubuntu has deferred fixes for separate issues in Expat ([CVE-2025-66382](https://ubuntu.com/security/CVE-2025-66382)) and the GNU C Library ([CVE-2026-121757](https://ubuntu.com/security/CVE-2026-121757) and [CVE-2026-145112](https://ubuntu.com/security/CVE-2026-145112)).
+
 ## 0.1.7
 
 - Refreshed the Ubuntu 24.04 base image and its security updates.
